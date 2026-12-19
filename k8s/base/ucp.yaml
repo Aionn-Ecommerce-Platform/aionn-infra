@@ -1,0 +1,95 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aionn-ucp
+  namespace: aionn
+  labels:
+    app: aionn-ucp
+spec:
+  replicas: 1
+  revisionHistoryLimit: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: aionn-ucp
+  template:
+    metadata:
+      labels:
+        app: aionn-ucp
+    spec:
+      imagePullSecrets:
+        - name: ecr-registry
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: app
+          image: __ECR_REGISTRY__/aionn-microservices/aionn-ucp:bootstrap
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - secretRef:
+                name: aionn-runtime
+          env:
+            - name: SERVER_PORT
+              value: "8081"
+            - name: JAVA_TOOL_OPTIONS
+              value: "-Xms32m -Xmx160m -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=48m -Xss256k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError"
+            - name: UCP_POSTGRES_DB
+              value: "aionn_ucp"
+            - name: COMMERCE_BASE_URL
+              value: "http://aionn-ordering-service:8084"
+            - name: COMMERCE_TRANSPORT
+              value: "grpc"
+            - name: COMMERCE_GRPC_TARGET
+              value: "aionn-ordering-service:9092"
+            - name: COMMERCE_GRPC_DEADLINE_MS
+              value: "10000"
+          ports:
+            - name: http
+              containerPort: 8081
+              protocol: TCP
+          startupProbe:
+            httpGet:
+              path: /actuator/health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 12
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 6
+          resources:
+            requests:
+              cpu: "50m"
+              memory: 192Mi
+            limits:
+              cpu: "500m"
+              memory: 420Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: aionn-ucp
+  namespace: aionn
+  labels:
+    app: aionn-ucp
+spec:
+  type: ClusterIP
+  selector:
+    app: aionn-ucp
+  ports:
+    - name: http
+      port: 8081
+      targetPort: http

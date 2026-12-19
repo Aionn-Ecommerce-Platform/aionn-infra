@@ -1,0 +1,87 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aionn-notification-service
+  namespace: aionn
+  labels:
+    app: aionn-notification-service
+spec:
+  replicas: 1
+  revisionHistoryLimit: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: aionn-notification-service
+  template:
+    metadata:
+      labels:
+        app: aionn-notification-service
+    spec:
+      imagePullSecrets:
+        - name: ecr-registry
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: app
+          image: __ECR_REGISTRY__/aionn-microservices/aionn-notification-service:bootstrap
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - secretRef:
+                name: aionn-runtime
+          env:
+            - name: SERVER_PORT
+              value: "8088"
+            - name: JAVA_TOOL_OPTIONS
+              value: "-Xms32m -Xmx160m -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=48m -Xss256k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError"
+            - name: POSTGRES_DB
+              value: "aionn_notification"
+          ports:
+            - name: http
+              containerPort: 8088
+              protocol: TCP
+          startupProbe:
+            httpGet:
+              path: /actuator/health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 12
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 6
+          resources:
+            requests:
+              cpu: "50m"
+              memory: 160Mi
+            limits:
+              cpu: "500m"
+              memory: 360Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: aionn-notification-service
+  namespace: aionn
+  labels:
+    app: aionn-notification-service
+spec:
+  type: ClusterIP
+  selector:
+    app: aionn-notification-service
+  ports:
+    - name: http
+      port: 8088
+      targetPort: http

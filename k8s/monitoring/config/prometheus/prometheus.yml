@@ -1,0 +1,63 @@
+﻿global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    monitor: aionn-local
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+scrape_configs:
+  - job_name: aionn-services
+    metrics_path: /actuator/prometheus
+    http_headers:
+      X-Metrics-Token:
+        values: ["local-metrics-token"]
+    static_configs:
+      - targets: ["aionn-discovery:8761"]
+        labels: { service: aionn-discovery }
+      - targets: ["aionn-gateway:8080"]
+        labels: { service: aionn-gateway }
+      - targets: ["aionn-identity-service:8081"]
+        labels: { service: aionn-identity-service }
+      - targets: ["aionn-catalog-service:8082"]
+        labels: { service: aionn-catalog-service }
+      - targets: ["aionn-inventory-service:8083"]
+        labels: { service: aionn-inventory-service }
+      - targets: ["aionn-ordering-service:8084"]
+        labels: { service: aionn-ordering-service }
+      - targets: ["aionn-payment-service:8085"]
+        labels: { service: aionn-payment-service }
+      - targets: ["aionn-shipping-service:8086"]
+        labels: { service: aionn-shipping-service }
+      - targets: ["aionn-promotion-service:8087"]
+        labels: { service: aionn-promotion-service }
+      # Optional local services (notification/chat/recommendation) are kept out
+      # of the default local observability stack to save memory. Add them here
+      # when running the full 10-service stack:
+      # - targets: ["aionn-notification-service:8088"]
+      #   labels: { service: aionn-notification-service }
+      # - targets: ["aionn-recommendation-service:8089"]
+      #   labels: { service: aionn-recommendation-service }
+      # - targets: ["aionn-chat-service:8090"]
+      #   labels: { service: aionn-chat-service }
+
+  - job_name: aionn-ucp
+    metrics_path: /actuator/prometheus
+    http_headers:
+      X-Metrics-Token:
+        values: ["local-metrics-token"]
+    static_configs:
+      - targets: ["aionn-ucp:8081"]
+        labels: { service: aionn-ucp }
+
+  # Optional: add when running compose with --profile observability-kafka
+  # - job_name: kafka
+  #   static_configs:
+  #     - targets: ["aionn-kafka-exporter:9308"]
+  #       labels: { service: kafka }
+
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+        labels: { service: prometheus }

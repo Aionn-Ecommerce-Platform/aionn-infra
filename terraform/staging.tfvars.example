@@ -1,0 +1,14 @@
+environment          = "staging"
+aws_region           = "ap-southeast-1"
+allowed_cors_origins = "https://tuantranpro.id.vn"
+certificate_arn      = "arn:aws:acm:ap-southeast-1:020272288314:certificate/06175483-f7e1-4e38-883e-2e988231eef2"
+
+# Keep the default 8 GiB node; raise to m7i-flex.xlarge if the staging account
+# supports it and you need more headroom for all services + monitoring.
+k3s_instance_type = "m7i-flex.large"
+
+# Copy provider/SMTP secrets from a local ignored file (never commit real values):
+# secret_values = {
+#   STRIPE_API_KEY = "..."
+# }
+secret_values = {}

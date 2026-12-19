@@ -1,0 +1,165 @@
+groups:
+  - name: aionn-platform
+    rules:
+      - alert: ServiceDown
+        expr: up{job="aionn-services"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Service {{ $labels.service }} is down"
+          description: "Prometheus cannot scrape {{ $labels.service }} for more than 2 minutes."
+
+      - alert: ServiceHigh5xxRate
+        expr: |
+          sum by (service) (rate(http_server_requests_seconds_count{job="aionn-services",status=~"5.."}[5m]))
+          /
+          clamp_min(sum by (service) (rate(http_server_requests_seconds_count{job="aionn-services"}[5m])), 0.001)
+          > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.service }} HTTP 5xx rate above 5%"
+          description: "5xx responses exceeded 5% for 5 minutes on {{ $labels.service }}."
+
+      - alert: ServiceP95LatencyHigh
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le, service) (rate(http_server_requests_seconds_bucket{job="aionn-services"}[5m]))
+          ) > 1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.service }} HTTP p95 latency above 1s"
+          description: "HTTP p95 latency has been above 1s for 10 minutes on {{ $labels.service }}."
+
+      - alert: JvmHeapHigh
+        expr: |
+          sum by (service) (jvm_memory_used_bytes{job="aionn-services",area="heap"})
+          /
+          clamp_min(sum by (service) (jvm_memory_max_bytes{job="aionn-services",area="heap"}), 1)
+          > 0.9
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.service }} JVM heap above 90%"
+          description: "JVM heap usage has been above 90% for 10 minutes on {{ $labels.service }}."
+
+      - alert: OutboxDeadLetterPresent
+        expr: max by (service) (aionn_outbox_dead_letter_count{job="aionn-services"}) > 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Outbox dead-letter events on {{ $labels.service }}"
+          description: "At least one outbox event exhausted retries on {{ $labels.service }}."
+
+      - alert: CompensationDeadLetterPresent
+        expr: max by (service) (aionn_ordering_compensation_dead_letter_count{job="aionn-services"}) > 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Ordering compensation dead letters on {{ $labels.service }}"
+          description: "At least one cancellation/refund task exhausted retries."
+
+      - alert: PaymentTimeoutErrors
+        expr: increase(payment_timeout_outcome_total{job="aionn-services",outcome="error"}[10m]) > 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Payment timeout sweep is failing on {{ $labels.service }}"
+          description: "Check payment provider availability and timeout worker logs."
+
+      - alert: PaymentProviderFailureRate
+        expr: |
+          sum by (service) (rate(payment_provider_outcome_total{job="aionn-services",outcome="failure"}[5m]))
+          /
+          clamp_min(sum by (service) (rate(payment_provider_outcome_total{job="aionn-services"}[5m])), 0.001)
+          > 0.2
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Payment provider failures above 20% on {{ $labels.service }}"
+          description: "Check Stripe/VNPay connectivity and payment circuit breakers."
+
+      - alert: CircuitBreakerOpen
+        expr: max by (service, name) (resilience4j_circuitbreaker_state{job="aionn-services",state=~"open|forced_open"}) > 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Circuit breaker {{ $labels.name }} open on {{ $labels.service }}"
+          description: "Downstream calls through {{ $labels.name }} are being short-circuited."
+
+      - alert: KafkaListenerErrors
+        expr: sum by (service) (increase(spring_kafka_listener_seconds_count{job="aionn-services",result!="success"}[5m])) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Kafka listener errors on {{ $labels.service }}"
+          description: "A Kafka integration-event listener on {{ $labels.service }} recorded failed invocations."
+      # Optional when kafka-exporter is enabled (--profile observability-kafka):
+      # - alert: KafkaConsumerLagHigh
+      #   expr: sum by (consumergroup, topic) (kafka_consumergroup_lag{job="kafka"}) > 1000
+      #   for: 5m
+      #   labels:
+      #     severity: warning
+      #   annotations:
+      #     summary: "Kafka consumer lag high: {{ $labels.consumergroup }} / {{ $labels.topic }}"
+      #     description: "Consumer group lag exceeded 1000 messages for 5 minutes."
+
+      - alert: UcpDown
+        expr: up{job="aionn-ucp"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "UCP adapter is down or unscrapable"
+          description: "Prometheus cannot scrape the UCP adapter for more than 2 minutes."
+
+      - alert: UcpHttp5xxHigh
+        expr: |
+          sum(rate(http_server_requests_seconds_count{job="aionn-ucp",status=~"5.."}[5m]))
+          /
+          clamp_min(sum(rate(http_server_requests_seconds_count{job="aionn-ucp"}[5m])), 0.001)
+          > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "UCP HTTP 5xx rate above 5%"
+          description: "UCP 5xx responses exceeded 5% for 5 minutes."
+
+      - alert: UcpP95LatencyHigh
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le) (rate(ucp_requests_duration_seconds_bucket{job="aionn-ucp"}[5m]))
+          ) > 1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "UCP p95 latency above 1s"
+          description: "UCP request p95 latency has been above 1s for 10 minutes."
+
+      - alert: UcpWebhookFailureRate
+        expr: |
+          sum(rate(ucp_webhooks_total{job="aionn-ucp",success="false"}[5m]))
+          /
+          clamp_min(sum(rate(ucp_webhooks_total{job="aionn-ucp"}[5m])), 0.001)
+          > 0.2
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "UCP webhook delivery failures above 20%"
+          description: "Check platform webhook endpoints, signatures and outbound network access."

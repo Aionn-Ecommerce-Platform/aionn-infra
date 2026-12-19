@@ -1,0 +1,9 @@
+apiVersion: 1
+datasources:
+  - name: Jaeger
+    uid: jaeger
+    type: jaeger
+    access: proxy
+    url: http://aionn-jaeger:16686
+    isDefault: false
+    editable: false

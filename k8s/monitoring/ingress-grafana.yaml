@@ -1,0 +1,18 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: aionn-grafana
+  namespace: aionn
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: api.tuantranpro.id.vn
+      http:
+        paths:
+          - path: /grafana
+            pathType: Prefix
+            backend:
+              service:
+                name: aionn-grafana
+                port:
+                  number: 3000

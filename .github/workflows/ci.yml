@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  validate-infra:
+    name: validate-infra
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.15.8"
+
+      - name: Terraform fmt and validate
+        working-directory: terraform
+        run: |
+          set -euo pipefail
+          terraform fmt -check -recursive
+          terraform init -backend=false -input=false
+          terraform validate
+
+      - name: Install kubectl for kustomize validation
+        run: |
+          set -euo pipefail
+          curl -fsSL https://dl.k8s.io/release/v1.31.0/bin/linux/amd64/kubectl -o /tmp/kubectl
+          chmod +x /tmp/kubectl
+          sudo mv /tmp/kubectl /usr/local/bin/kubectl
+
+      - name: Validate YAML and kustomize overlays
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet pyyaml
+          python3 - <<'PY'
+          import pathlib, yaml
+          files = list(pathlib.Path('k8s').rglob('*.yaml')) + list(pathlib.Path('k8s').rglob('*.yml'))
+          for f in files:
+              list(yaml.safe_load_all(f.read_text(encoding='utf-8')))
+          print(f"validated {len(files)} yaml files")
+          PY
+          kubectl kustomize k8s/base >/dev/null
+          kubectl kustomize k8s/monitoring >/dev/null
+          echo "kustomize overlays OK"

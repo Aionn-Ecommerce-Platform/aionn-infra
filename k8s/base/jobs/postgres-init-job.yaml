@@ -1,0 +1,36 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: postgres-init
+  namespace: aionn
+spec:
+  backoffLimit: 6
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app: postgres-init
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: psql
+          image: postgres:16-alpine
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - secretRef:
+                name: aionn-runtime
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              export PGPASSWORD="$POSTGRES_PASSWORD"
+              until pg_isready -h "$POSTGRES_HOST" -p "$POSTGRES_PORT" -U "$POSTGRES_USER"; do
+                echo "waiting for postgres..."
+                sleep 5
+              done
+              for db in aionn_identity aionn_catalog aionn_inventory aionn_ordering aionn_payment aionn_shipping aionn_promotion aionn_notification aionn_recommendation aionn_chat aionn_ucp; do
+                exists=$(psql -v ON_ERROR_STOP=1 -h "$POSTGRES_HOST" -p "$POSTGRES_PORT" -U "$POSTGRES_USER" -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='$db'")
+                if [ "$exists" != "1" ]; then
+                  echo "creating database $db"
+                  psql -v ON_ERROR_STOP=1 -h "$POSTGRES_HOST" -p "$POSTGRES_PORT" -U "$POSTGRES_USER" -d postgres -c "CREATE DATABASE \"$db\""
+                fi
+              done

@@ -1,0 +1,28 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: kafka-init
+  namespace: aionn
+spec:
+  backoffLimit: 6
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app: kafka-init
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: kafka-topics
+          image: apache/kafka:3.9.0
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/bash", "-ec"]
+          args:
+            - |
+              until /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --list >/dev/null 2>&1; do
+                echo "waiting for kafka..."
+                sleep 5
+              done
+              for t in aionn.catalog.catalog-events.v1 aionn.chat.chat-events.v1 aionn.identity.identity-events.v1 aionn.inventory.inventory-events.v1 aionn.notification.notification-events.v1 aionn.ordering.ordering-events.v1 aionn.payment.payment-events.v1 aionn.promotion.promotion-events.v1 aionn.recommendation.interaction-events.v1 aionn.shipping.shipping-events.v1; do
+                /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic "$t" --partitions 3 --replication-factor 1
+              done

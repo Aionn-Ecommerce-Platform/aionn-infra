@@ -1,0 +1,163 @@
+name: Deploy Service
+
+on:
+  workflow_dispatch:
+    inputs:
+      service:
+        description: "Service to build, push to ECR and roll out on k3s"
+        type: choice
+        required: true
+        options:
+          - gateway
+          - discovery
+          - identity-service
+          - catalog-service
+          - inventory-service
+          - ordering-service
+          - payment-service
+          - shipping-service
+          - promotion-service
+          - notification-service
+          - recommendation-service
+          - chat-service
+          - ucp
+      git_ref:
+        description: "Git ref in the service repository"
+        type: string
+        default: main
+
+permissions:
+  id-token: write
+  contents: read
+  packages: read
+
+concurrency:
+  group: aionn-microservices-deploy-${{ inputs.service }}
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-southeast-1
+  AWS_DEPLOY_ROLE_ARN: arn:aws:iam::020272288314:role/aionn-microservices-staging-github-deploy
+  SSM_INSTANCE_PARAMETER: /aionn-microservices-staging/k3s-instance-id
+
+jobs:
+  deploy-service:
+    name: Build, push and deploy ${{ inputs.service }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Resolve repository, image and deployment names
+        run: |
+          set -euo pipefail
+          SERVICE="${{ inputs.service }}"
+          REPO="aionn-${SERVICE}"
+          if [ "${SERVICE}" = "ucp" ]; then REPO="aionn-ucp"; fi
+          echo "SERVICE=${SERVICE}" >> "$GITHUB_ENV"
+          echo "SERVICE_REPO=${REPO}" >> "$GITHUB_ENV"
+          echo "ECR_REPOSITORY=aionn-microservices/${REPO}" >> "$GITHUB_ENV"
+          echo "DEPLOYMENT=aionn-${SERVICE}" >> "$GITHUB_ENV"
+
+      - name: Checkout service repository
+        uses: actions/checkout@v4
+        with:
+          repository: Aionn-Ecommerce-Platform/${{ env.SERVICE_REPO }}
+          ref: ${{ inputs.git_ref }}
+          path: service
+          persist-credentials: false
+
+      - name: Set up JDK 21
+        if: inputs.service != 'ucp'
+        uses: actions/setup-java@v4
+        with:
+          java-version: "21"
+          distribution: temurin
+
+      - name: Set up Gradle
+        if: inputs.service != 'ucp'
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build service jar
+        if: inputs.service != 'ucp'
+        working-directory: service
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          ./gradlew bootJar --no-daemon
+
+      - name: Configure AWS credentials (GitHub OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push image
+        env:
+          ECR_REGISTRY: ${{ steps.ecr.outputs.registry }}
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          SERVICE_SHA=$(git -C service rev-parse HEAD)
+          IMAGE_TAG="sha-${SERVICE_SHA::12}-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
+          IMAGE_URI="${ECR_REGISTRY}/${ECR_REPOSITORY}:${IMAGE_TAG}"
+          echo "IMAGE_URI=${IMAGE_URI}" >> "$GITHUB_ENV"
+          if [ "${SERVICE}" = "ucp" ]; then
+            docker build \
+              --build-arg GITHUB_ACTOR="${GITHUB_ACTOR}" \
+              --secret id=github_token,env=GITHUB_TOKEN \
+              --label "org.opencontainers.image.revision=${SERVICE_SHA}" \
+              -t "${IMAGE_URI}" service
+          else
+            docker build \
+              --label "org.opencontainers.image.revision=${SERVICE_SHA}" \
+              -t "${IMAGE_URI}" service
+          fi
+          docker push "${IMAGE_URI}"
+
+      - name: Roll out on k3s via SSM
+        env:
+          IMAGE_URI: ${{ env.IMAGE_URI }}
+          DEPLOYMENT: ${{ env.DEPLOYMENT }}
+        run: |
+          set -euo pipefail
+          INSTANCE_ID=$(aws ssm get-parameter --name "${SSM_INSTANCE_PARAMETER}" --query Parameter.Value --output text)
+          test -n "${INSTANCE_ID}"
+          REMOTE_SCRIPT=$(cat <<'REMOTE'
+          set -euo pipefail
+          export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+          ECR_REGISTRY="${IMAGE_URI%%/*}"
+          kubectl -n aionn create secret docker-registry ecr-registry \
+            --docker-server="${ECR_REGISTRY}" --docker-username=AWS \
+            --docker-password="$(aws ecr get-login-password --region "${AWS_REGION}")" \
+            --dry-run=client -o yaml | kubectl apply -f -
+          kubectl -n aionn set image "deployment/${DEPLOYMENT}" "app=${IMAGE_URI}"
+          kubectl -n aionn rollout status "deployment/${DEPLOYMENT}" --timeout=300s
+          echo "deployed ${DEPLOYMENT} -> ${IMAGE_URI}"
+          REMOTE
+          )
+          export AWS_REGION IMAGE_URI DEPLOYMENT
+          {
+            printf "export AWS_REGION='%s'\nexport IMAGE_URI='%s'\nexport DEPLOYMENT='%s'\n" "$AWS_REGION" "$IMAGE_URI" "$DEPLOYMENT"
+            printf '%s\n' "$REMOTE_SCRIPT"
+          } > /tmp/remote-service.sh
+          ENCODED=$(base64 -w0 /tmp/remote-service.sh)
+          PARAMS=$(jq -cn --arg cmd "echo ${ENCODED} | base64 -d | bash" '{commands:[$cmd]}')
+          COMMAND_ID=$(aws ssm send-command \
+            --instance-ids "${INSTANCE_ID}" \
+            --document-name AWS-RunShellScript \
+            --comment "Deploy ${DEPLOYMENT} ${GITHUB_RUN_NUMBER}" \
+            --parameters "${PARAMS}" \
+            --query 'Command.CommandId' --output text)
+          echo "command_id=${COMMAND_ID}"
+          aws ssm wait command-executed --command-id "${COMMAND_ID}" --instance-id "${INSTANCE_ID}" || true
+          STATUS=$(aws ssm get-command-invocation --command-id "${COMMAND_ID}" --instance-id "${INSTANCE_ID}" --query Status --output text)
+          aws ssm get-command-invocation --command-id "${COMMAND_ID}" --instance-id "${INSTANCE_ID}" --query StandardOutputContent --output text || true
+          aws ssm get-command-invocation --command-id "${COMMAND_ID}" --instance-id "${INSTANCE_ID}" --query StandardErrorContent --output text || true
+          test "${STATUS}" = "Success"

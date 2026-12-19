@@ -1,0 +1,36 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: aionn-gateway
+  namespace: aionn
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: api.tuantranpro.id.vn
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: aionn-gateway
+                port:
+                  number: 8080
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: aionn-gateway-health
+  namespace: aionn
+spec:
+  ingressClassName: traefik
+  rules:
+    - http:
+        paths:
+          - path: /actuator/health/readiness
+            pathType: Prefix
+            backend:
+              service:
+                name: aionn-gateway
+                port:
+                  number: 8080

@@ -1,0 +1,66 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aionn-loki
+  namespace: aionn
+  labels:
+    app: aionn-loki
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: aionn-loki
+  template:
+    metadata:
+      labels:
+        app: aionn-loki
+    spec:
+      containers:
+        - name: loki
+          image: grafana/loki:3.2.1
+          args:
+            - -config.file=/etc/loki/config.yaml
+          ports:
+            - name: http
+              containerPort: 3100
+          volumeMounts:
+            - name: config
+              mountPath: /etc/loki/config.yaml
+              subPath: loki-config.yaml
+              readOnly: true
+            - name: data
+              mountPath: /loki
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+            periodSeconds: 10
+            failureThreshold: 12
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "128Mi"
+            limits:
+              cpu: "300m"
+              memory: "256Mi"
+      volumes:
+        - name: config
+          configMap:
+            name: loki-config
+        - name: data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: aionn-loki
+  namespace: aionn
+  labels:
+    app: aionn-loki
+spec:
+  selector:
+    app: aionn-loki
+  ports:
+    - name: http
+      port: 3100
+      targetPort: http
