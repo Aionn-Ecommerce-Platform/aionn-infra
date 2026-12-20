@@ -79,6 +79,8 @@ data "aws_iam_policy_document" "github_assume" {
       values = [
         "repo:${var.github_org}/${var.github_infra_repo}:ref:refs/heads/main",
         "repo:${var.github_org}/${var.github_infra_repo}:ref:refs/tags/*",
+        "repo:${var.github_org}@297654999/${var.github_infra_repo}@1503674081:ref:refs/heads/main",
+        "repo:${var.github_org}@297654999/${var.github_infra_repo}@1503674081:ref:refs/tags/*",
       ]
     }
   }
