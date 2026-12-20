@@ -105,9 +105,10 @@ jobs:
               --from-file=loki-config.yaml=monitoring/config/loki/loki-config.yaml \
               --dry-run=client -o yaml | kubectl apply -f -
             kubectl apply -k monitoring
-            kubectl -n aionn rollout restart deployment/aionn-prometheus deployment/aionn-grafana
+            kubectl -n aionn rollout restart deployment/aionn-prometheus deployment/aionn-grafana daemonset/aionn-promtail
             kubectl -n aionn rollout status deployment/aionn-prometheus --timeout=180s
             kubectl -n aionn rollout status deployment/aionn-grafana --timeout=180s
+            kubectl -n aionn rollout status daemonset/aionn-promtail --timeout=180s
           fi
           echo "platform manifests applied"
           REMOTE

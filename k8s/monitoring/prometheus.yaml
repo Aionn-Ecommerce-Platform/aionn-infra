@@ -7,6 +7,8 @@ metadata:
     app: aionn-prometheus
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: aionn-prometheus
@@ -15,6 +17,15 @@ spec:
       labels:
         app: aionn-prometheus
     spec:
+      initContainers:
+        - name: init-data
+          image: prom/prometheus:v3.5.0
+          command: ["sh", "-c", "mkdir -p /prometheus && chown -R 65534:65534 /prometheus"]
+          securityContext:
+            runAsUser: 0
+          volumeMounts:
+            - name: data
+              mountPath: /prometheus
       containers:
         - name: prometheus
           image: prom/prometheus:v3.5.0
@@ -64,7 +75,9 @@ spec:
           configMap:
             name: prometheus-recording-rules
         - name: data
-          emptyDir: {}
+          hostPath:
+            path: /var/lib/aionn-prometheus
+            type: DirectoryOrCreate
 ---
 apiVersion: v1
 kind: Service
