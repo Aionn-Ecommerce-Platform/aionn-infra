@@ -20,7 +20,7 @@ data:
             labels:
               job: aionn-k3s-pods
               compose_project: aionn
-              __path__: /var/log/pods/aionn_*/*/app/*.log
+              __path__: /var/log/pods/aionn_*/app/*.log
         pipeline_stages:
           - cri: {}
           - regex:
