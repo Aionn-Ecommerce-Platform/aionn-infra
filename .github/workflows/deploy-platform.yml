@@ -73,7 +73,21 @@ jobs:
             --docker-password="$(aws ecr get-login-password --region "${AWS_REGION}")" \
             --dry-run=client -o yaml | kubectl apply -f -
           kubectl -n aionn delete job postgres-init kafka-init --ignore-not-found
+          APP_DEPLOYMENTS="aionn-discovery aionn-gateway aionn-identity-service aionn-catalog-service aionn-inventory-service aionn-ordering-service aionn-payment-service aionn-shipping-service aionn-promotion-service aionn-notification-service aionn-recommendation-service aionn-chat-service aionn-ucp"
+          PREVIOUS_IMAGES=""
+          for deployment in ${APP_DEPLOYMENTS}; do
+            image=$(kubectl -n aionn get deployment "${deployment}" -o jsonpath='{.spec.template.spec.containers[?(@.name=="app")].image}' 2>/dev/null || true)
+            if [ -n "${image}" ] && [ "${image#*:bootstrap}" = "${image}" ]; then
+              PREVIOUS_IMAGES="${PREVIOUS_IMAGES}${deployment}=${image}"$'\n'
+            fi
+          done
           kubectl apply -k base
+          if [ -n "${PREVIOUS_IMAGES}" ]; then
+            while IFS='=' read -r deployment image; do
+              [ -z "${deployment}" ] && continue
+              kubectl -n aionn set image "deployment/${deployment}" "app=${image}"
+            done <<< "${PREVIOUS_IMAGES}"
+          fi
           kubectl -n aionn wait --for=condition=complete job/postgres-init --timeout=240s
           kubectl -n aionn wait --for=condition=complete job/kafka-init --timeout=240s
           if [ "${DEPLOY_MONITORING}" = "true" ]; then
