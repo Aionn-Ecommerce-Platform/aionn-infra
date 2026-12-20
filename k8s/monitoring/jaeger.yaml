@@ -18,6 +18,8 @@ spec:
       containers:
         - name: jaeger
           image: jaegertracing/all-in-one:1.60
+          args:
+            - --memory.max-traces=10000
           env:
             - name: COLLECTOR_OTLP_ENABLED
               value: "true"
@@ -38,7 +40,7 @@ spec:
               memory: "128Mi"
             limits:
               cpu: "300m"
-              memory: "256Mi"
+              memory: "512Mi"
 ---
 apiVersion: v1
 kind: Service
