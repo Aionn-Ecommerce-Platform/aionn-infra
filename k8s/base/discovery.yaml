@@ -11,8 +11,8 @@ spec:
   strategy:
     type: RollingUpdate
     rollingUpdate:
-      maxUnavailable: 0
-      maxSurge: 1
+      maxUnavailable: 1
+      maxSurge: 0
   selector:
     matchLabels:
       app: aionn-discovery
@@ -35,7 +35,7 @@ spec:
             - name: SERVER_PORT
               value: "8761"
             - name: JAVA_TOOL_OPTIONS
-              value: "-Xms32m -Xmx96m -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=48m -Xss256k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError"
+              value: "-Xms32m -Xmx96m -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=32m -Xss256k -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:+ExitOnOutOfMemoryError"
             - name: EUREKA_HOSTNAME
               value: "aionn-discovery"
             - name: EUREKA_SELF_PRESERVATION
@@ -49,7 +49,7 @@ spec:
               path: /actuator/health
               port: http
             periodSeconds: 5
-            failureThreshold: 60
+            failureThreshold: 120
           readinessProbe:
             httpGet:
               path: /actuator/health/readiness
@@ -66,11 +66,11 @@ spec:
             failureThreshold: 6
           resources:
             requests:
-              cpu: "50m"
-              memory: 128Mi
+              cpu: "100m"
+              memory: 192Mi
             limits:
-              cpu: "500m"
-              memory: 256Mi
+              cpu: "1000m"
+              memory: 384Mi
 ---
 apiVersion: v1
 kind: Service
