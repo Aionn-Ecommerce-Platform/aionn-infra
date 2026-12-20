@@ -65,4 +65,4 @@ Or run individual service workflows in Actions. Initial manifests use `:bootstra
 - Single-node k3s and single-node OpenSearch/RDS/Redis are for staging/demo, not HA production.
 - Initial runtime DBs are empty; Flyway runs schema migrations only. Demo seed SQL is not auto-applied in AWS.
 - Image pull secret `ecr-registry` is refreshed by deploy workflows. If the node is restarted and a new image needs pulling after ECR token expiry, re-run the service deploy workflow or platform workflow.
-- Monitoring logs in AWS are not shipped by Promtail in k3s (Loki service is provisioned but no Promtail DaemonSet yet; local compose still has full Promtail log shipping). Application metrics/traces and Grafana dashboards work via Prometheus/Jaeger.
+- Monitoring: Promtail DaemonSet ships k3s pod logs to Loki (labels `compose_project="aionn"`, `container=<deployment>`, `service`, `namespace`, `pod`, `level`), and Prometheus recording rules pre-aggregate HTTP latency histograms for the Grafana p95 panels. Local compose still uses its own Promtail log shipping. Application metrics/traces and Grafana dashboards work via Prometheus/Jaeger.

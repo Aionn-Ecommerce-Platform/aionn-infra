@@ -35,6 +35,10 @@ spec:
               mountPath: /etc/prometheus/alerts.yml
               subPath: alerts.yml
               readOnly: true
+            - name: recording-rules
+              mountPath: /etc/prometheus/recording-rules.yml
+              subPath: recording-rules.yml
+              readOnly: true
             - name: data
               mountPath: /prometheus
           readinessProbe:
@@ -44,11 +48,11 @@ spec:
             periodSeconds: 10
           resources:
             requests:
-              cpu: "50m"
-              memory: "192Mi"
+              cpu: "100m"
+              memory: "256Mi"
             limits:
-              cpu: "500m"
-              memory: "384Mi"
+              cpu: "1000m"
+              memory: "512Mi"
       volumes:
         - name: config
           configMap:
@@ -56,6 +60,9 @@ spec:
         - name: alerts
           configMap:
             name: prometheus-alerts
+        - name: recording-rules
+          configMap:
+            name: prometheus-recording-rules
         - name: data
           emptyDir: {}
 ---

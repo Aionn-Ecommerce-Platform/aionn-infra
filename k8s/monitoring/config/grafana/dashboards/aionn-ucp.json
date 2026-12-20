@@ -468,7 +468,7 @@
       "targets": [
         {
           "editorMode": "code",
-          "expr": "histogram_quantile(0.95, sum by (le, capability, operation) (rate(ucp_requests_duration_seconds_bucket{job=\"aionn-ucp\"}[5m])))",
+          "expr": "histogram_quantile(0.95, ucp:requests_duration_seconds_bucket:rate5m)",
           "legendFormat": "{{capability}} {{operation}}",
           "range": true,
           "refId": "A"
@@ -1043,6 +1043,90 @@
       ],
       "title": "UCP HikariCP connections",
       "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "description": "Recent UCP logs from Loki. Click a TraceID in a log line to open the Jaeger trace.",
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 29
+      },
+      "id": 14,
+      "options": {
+        "dedupStrategy": "none",
+        "enableLogDetails": true,
+        "prettifyLogMessage": false,
+        "showCommonLabels": false,
+        "showLabels": false,
+        "showTime": true,
+        "sortOrder": "Descending",
+        "wrapLogMessage": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "editorMode": "code",
+          "expr": "{compose_project=\"aionn\", container=\"aionn-ucp\"}",
+          "queryType": "range",
+          "refId": "A"
+        }
+      ],
+      "title": "UCP logs",
+      "type": "logs"
+    },
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "description": "ERROR and WARN UCP logs from Loki. Click a TraceID in a log line to open the Jaeger trace.",
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 39
+      },
+      "id": 15,
+      "options": {
+        "dedupStrategy": "none",
+        "enableLogDetails": true,
+        "prettifyLogMessage": false,
+        "showCommonLabels": false,
+        "showLabels": false,
+        "showTime": true,
+        "sortOrder": "Descending",
+        "wrapLogMessage": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "editorMode": "code",
+          "expr": "{compose_project=\"aionn\", container=\"aionn-ucp\", level=~\"ERROR|WARN\"}",
+          "queryType": "range",
+          "refId": "A"
+        }
+      ],
+      "title": "UCP error / warning logs",
+      "type": "logs"
     }
   ],
   "refresh": "30s",
@@ -1051,7 +1135,8 @@
     "aionn",
     "ucp",
     "protocol",
-    "webhooks"
+    "webhooks",
+    "logs"
   ],
   "templating": {
     "list": []
