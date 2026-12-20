@@ -35,7 +35,7 @@ spec:
             - name: SERVER_PORT
               value: "8081"
             - name: JAVA_TOOL_OPTIONS
-              value: "-Xms32m -Xmx128m -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=32m -Xss256k -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:+ExitOnOutOfMemoryError"
+              value: "-Xms32m -Xmx128m -XX:MaxMetaspaceSize=256m -XX:ReservedCodeCacheSize=32m -Xss256k -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:+ExitOnOutOfMemoryError"
             - name: POSTGRES_DB
               value: "aionn_identity"
           ports:
@@ -65,10 +65,10 @@ spec:
           resources:
             requests:
               cpu: "100m"
-              memory: 256Mi
+              memory: 320Mi
             limits:
               cpu: "1000m"
-              memory: 640Mi
+              memory: 768Mi
 ---
 apiVersion: v1
 kind: Service

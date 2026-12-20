@@ -16,6 +16,11 @@ spec:
         - name: kafka-topics
           image: apache/kafka:3.9.0
           imagePullPolicy: IfNotPresent
+          env:
+            - name: KAFKA_HEAP_OPTS
+              value: "-Xms32m -Xmx128m"
+            - name: KAFKA_OPTS
+              value: "-XX:TieredStopAtLevel=1"
           command: ["/bin/bash", "-ec"]
           args:
             - |
