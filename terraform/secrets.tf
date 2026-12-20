@@ -155,6 +155,8 @@ locals {
     REDIS_LOCAL_PORT                = "6379"
     REDIS_PASSWORD                  = ""
     EUREKA_URL                      = "http://aionn-discovery:8761/eureka/"
+    FLYWAY_LOCATIONS                = "classpath:db"
+    SPRING_FLYWAY_LOCATIONS         = "classpath:db"
     CATALOG_SEARCH_OPENSEARCH_HOST  = local.opensearch_private_ip
     OTEL_EXPORTER_OTLP_ENDPOINT     = "http://aionn-jaeger:4318"
     UCP_EVENT_URL                   = "http://aionn-ucp:8081/internal/ucp/events"
