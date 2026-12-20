@@ -810,7 +810,7 @@
       "targets": [
         {
           "editorMode": "code",
-          "expr": "histogram_quantile(0.95, sum by (le, service) (rate(http_server_requests_seconds_bucket{job=~\"aionn-services|aionn-ucp\"}[5m])))",
+          "expr": "histogram_quantile(0.95, service:http_server_requests_seconds_bucket:rate5m{job=~\"aionn-services|aionn-ucp\"})",
           "legendFormat": "{{service}}",
           "range": true,
           "refId": "A"

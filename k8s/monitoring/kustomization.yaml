@@ -6,3 +6,5 @@ resources:
   - loki.yaml
   - jaeger.yaml
   - ingress-grafana.yaml
+  - promtail.yaml
+  - prometheus-recording-rules.yaml

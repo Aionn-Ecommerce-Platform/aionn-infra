@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-recording-rules
+  namespace: aionn
+data:
+  recording-rules.yml: |
+    groups:
+      - name: aionn-http-latency
+        interval: 15s
+        rules:
+          - record: service:http_server_requests_seconds_bucket:rate5m
+            expr: sum by (le, service, job) (rate(http_server_requests_seconds_bucket{job=~"aionn-services|aionn-ucp"}[5m]))
+          - record: ucp:requests_duration_seconds_bucket:rate5m
+            expr: sum by (le, capability, operation) (rate(ucp_requests_duration_seconds_bucket{job="aionn-ucp"}[5m]))
