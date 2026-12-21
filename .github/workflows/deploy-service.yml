@@ -9,7 +9,6 @@ on:
         required: true
         options:
           - gateway
-          - discovery
           - identity-service
           - catalog-service
           - inventory-service
@@ -32,7 +31,7 @@ permissions:
   packages: read
 
 concurrency:
-  group: aionn-microservices-deploy-${{ inputs.service }}
+  group: aionn-microservices-deploy
   cancel-in-progress: false
 
 env:

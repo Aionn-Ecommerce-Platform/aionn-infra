@@ -92,8 +92,7 @@ locals {
     REDIS_LOCAL_PORT                     = "6379"
     REDIS_PASSWORD                       = ""
     SPRING_KAFKA_BOOTSTRAP_SERVERS       = "kafka:9092"
-    EUREKA_URL                           = "http://aionn-discovery:8761/eureka/"
-    EUREKA_CLIENT_ENABLED                = "true"
+    EUREKA_CLIENT_ENABLED                = "false"
     FLYWAY_ENABLED                       = "true"
     DB_POOL_MAX_SIZE                     = "4"
     DB_POOL_MIN_IDLE                     = "1"
@@ -154,7 +153,6 @@ locals {
     REDIS_PORT                      = "6379"
     REDIS_LOCAL_PORT                = "6379"
     REDIS_PASSWORD                  = ""
-    EUREKA_URL                      = "http://aionn-discovery:8761/eureka/"
     FLYWAY_LOCATIONS                = "classpath:db"
     SPRING_FLYWAY_LOCATIONS         = "classpath:db"
     CATALOG_SEARCH_OPENSEARCH_HOST  = local.opensearch_private_ip

@@ -38,6 +38,32 @@ spec:
               value: "-Xms32m -Xmx128m -XX:MaxMetaspaceSize=192m -XX:ReservedCodeCacheSize=48m -Xss256k -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:+ExitOnOutOfMemoryError"
             - name: EUREKA_INSTANCE_HOSTNAME
               value: "aionn-gateway"
+            - name: EUREKA_CLIENT_ENABLED
+              value: "false"
+            - name: EUREKA_REGISTER
+              value: "false"
+            - name: EUREKA_FETCH
+              value: "false"
+            - name: AIONN_IDENTITY_URI
+              value: "http://aionn-identity-service:8081"
+            - name: AIONN_CATALOG_URI
+              value: "http://aionn-catalog-service:8082"
+            - name: AIONN_INVENTORY_URI
+              value: "http://aionn-inventory-service:8083"
+            - name: AIONN_ORDERING_URI
+              value: "http://aionn-ordering-service:8084"
+            - name: AIONN_PAYMENT_URI
+              value: "http://aionn-payment-service:8085"
+            - name: AIONN_SHIPPING_URI
+              value: "http://aionn-shipping-service:8086"
+            - name: AIONN_PROMOTION_URI
+              value: "http://aionn-promotion-service:8087"
+            - name: AIONN_NOTIFICATION_URI
+              value: "http://aionn-notification-service:8088"
+            - name: AIONN_RECOMMENDATION_URI
+              value: "http://aionn-recommendation-service:8089"
+            - name: AIONN_CHAT_URI
+              value: "http://aionn-chat-service:8090"
             - name: UCP_URI
               value: "http://aionn-ucp:8081"
           ports:

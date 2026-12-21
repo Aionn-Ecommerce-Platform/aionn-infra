@@ -6,7 +6,6 @@ resources:
   - jobs/kafka-init-job.yaml
   - kafka.yaml
   - ingress.yaml
-  - discovery.yaml
   - gateway.yaml
   - identity-service.yaml
   - catalog-service.yaml
