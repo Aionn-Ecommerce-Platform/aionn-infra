@@ -15,8 +15,6 @@ scrape_configs:
       X-Metrics-Token:
         values: ["local-metrics-token"]
     static_configs:
-      - targets: ["aionn-discovery:8761"]
-        labels: { service: aionn-discovery }
       - targets: ["aionn-gateway:8080"]
         labels: { service: aionn-gateway }
       - targets: ["aionn-identity-service:8081"]

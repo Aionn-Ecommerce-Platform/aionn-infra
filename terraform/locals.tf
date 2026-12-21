@@ -17,7 +17,6 @@ locals {
   # Key => GitHub repository / image name. Images are stored under aionn-microservices/<repo-name>.
   build_repositories = {
     gateway                = "aionn-gateway"
-    discovery              = "aionn-discovery"
     identity_service       = "aionn-identity-service"
     catalog_service        = "aionn-catalog-service"
     inventory_service      = "aionn-inventory-service"

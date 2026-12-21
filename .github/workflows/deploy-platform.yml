@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: aionn-microservices-deploy-platform
+  group: aionn-microservices-deploy
   cancel-in-progress: false
 
 env:
@@ -73,18 +73,26 @@ jobs:
             --docker-password="$(aws ecr get-login-password --region "${AWS_REGION}")" \
             --dry-run=client -o yaml | kubectl apply -f -
           kubectl -n aionn delete job postgres-init kafka-init --ignore-not-found
-          APP_NAMES="discovery gateway identity-service catalog-service inventory-service ordering-service payment-service shipping-service promotion-service notification-service recommendation-service chat-service ucp"
+          kubectl -n aionn delete deployment/aionn-discovery service/aionn-discovery --ignore-not-found
+          APP_NAMES="gateway identity-service catalog-service inventory-service ordering-service payment-service shipping-service promotion-service notification-service recommendation-service chat-service ucp"
           for n in ${APP_NAMES}; do
             deployment="aionn-${n}"
-            image=$(kubectl -n aionn get deployment "${deployment}" -o jsonpath='{.spec.template.spec.containers[?(@.name=="app")].image}' 2>/dev/null || true)
-            if [ -n "${image}" ] && [ "${image#*:bootstrap}" = "${image}" ]; then
-              sed -i "s|image: [^ ]*/aionn-microservices/aionn-${n}:bootstrap|image: ${image}|g" "base/${n}.yaml"
-              echo "keeping image for ${deployment}: ${image}"
+            if image=$(kubectl -n aionn get deployment "${deployment}" -o jsonpath='{.spec.template.spec.containers[?(@.name=="app")].image}' 2>/dev/null); then
+              if [ -n "${image}" ] && [ "${image#*:bootstrap}" = "${image}" ]; then
+                sed -i "s|image: [^ ]*/aionn-microservices/aionn-${n}:bootstrap|image: ${image}|g" "base/${n}.yaml"
+                echo "keeping image for ${deployment}: ${image}"
+              fi
+            elif kubectl -n aionn get deployment "${deployment}" >/dev/null 2>&1; then
+              echo "failed to read image for ${deployment}" >&2
+              exit 1
             fi
           done
           kubectl apply -k base
           kubectl -n aionn wait --for=condition=complete job/postgres-init --timeout=240s
           kubectl -n aionn wait --for=condition=complete job/kafka-init --timeout=600s
+          for n in ${APP_NAMES}; do
+            kubectl -n aionn rollout restart "deployment/aionn-${n}" >/dev/null
+          done
           if [ "${DEPLOY_MONITORING}" = "true" ]; then
             kubectl -n aionn create configmap prometheus-config \
               --from-file=prometheus.yml=monitoring/config/prometheus/prometheus.yml \
