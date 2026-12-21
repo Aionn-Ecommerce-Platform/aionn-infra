@@ -32,6 +32,16 @@ spec:
             - secretRef:
                 name: aionn-runtime
           env:
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: aionn-db-notification
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: aionn-db-notification
+                  key: POSTGRES_PASSWORD
             - name: SERVER_PORT
               value: "8088"
             - name: JAVA_TOOL_OPTIONS

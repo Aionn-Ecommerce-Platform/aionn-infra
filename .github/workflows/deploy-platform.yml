@@ -65,9 +65,38 @@ jobs:
           grep -rl '__ECR_REGISTRY__' base | xargs -r sed -i "s|__ECR_REGISTRY__|${ECR_REGISTRY}|g"
           kubectl apply -f base/namespace.yaml
           SECRET_JSON=$(aws secretsmanager get-secret-value --secret-id "${RUNTIME_SECRET_NAME}" --query SecretString --output text)
-          printf '%s' "${SECRET_JSON}" | jq -r 'to_entries[] | "\(.key)=\(.value)"' > /tmp/aionn-runtime.env
-          kubectl -n aionn create secret generic aionn-runtime --from-env-file=/tmp/aionn-runtime.env --dry-run=client -o yaml | kubectl apply -f -
-          rm -f /tmp/aionn-runtime.env
+          SERVICE_DB_CREDENTIALS=$(printf '%s' "${SECRET_JSON}" | jq -c '.SERVICE_DB_CREDENTIALS // empty | if type == "string" then fromjson else . end')
+          if [ -z "${SERVICE_DB_CREDENTIALS}" ]; then
+            echo "missing SERVICE_DB_CREDENTIALS in runtime secret" >&2
+            exit 1
+          fi
+          umask 077
+          DB_ENV_DIR=$(mktemp -d /tmp/aionn-db-env.XXXXXX)
+          trap 'rm -rf "${DB_ENV_DIR}"' EXIT
+          ADMIN_USER=$(printf '%s' "${SECRET_JSON}" | jq -r '.POSTGRES_USER')
+          ADMIN_PASSWORD=$(printf '%s' "${SECRET_JSON}" | jq -r '.POSTGRES_PASSWORD')
+          printf 'POSTGRES_USER=%s\nPOSTGRES_PASSWORD=%s\n' "${ADMIN_USER}" "${ADMIN_PASSWORD}" > "${DB_ENV_DIR}/aionn-db-admin.env"
+          kubectl -n aionn create secret generic aionn-db-admin --from-env-file="${DB_ENV_DIR}/aionn-db-admin.env" --dry-run=client -o yaml | kubectl apply -f -
+          rm -f "${DB_ENV_DIR}/aionn-db-admin.env"
+          : > "${DB_ENV_DIR}/aionn-db-init.env"
+          for svc in identity catalog inventory ordering payment shipping promotion notification recommendation chat ucp; do
+            db_user=$(printf '%s' "${SERVICE_DB_CREDENTIALS}" | jq -r --arg s "${svc}" '.[$s].user // empty')
+            db_pass=$(printf '%s' "${SERVICE_DB_CREDENTIALS}" | jq -r --arg s "${svc}" '.[$s].password // empty')
+            if [ -z "${db_user}" ] || [ -z "${db_pass}" ]; then
+              echo "missing database credentials for ${svc}" >&2
+              exit 1
+            fi
+            printf 'POSTGRES_USER=%s\nPOSTGRES_PASSWORD=%s\n' "${db_user}" "${db_pass}" > "${DB_ENV_DIR}/aionn-db-${svc}.env"
+            kubectl -n aionn create secret generic "aionn-db-${svc}" --from-env-file="${DB_ENV_DIR}/aionn-db-${svc}.env" --dry-run=client -o yaml | kubectl apply -f -
+            rm -f "${DB_ENV_DIR}/aionn-db-${svc}.env"
+            upper=$(printf '%s' "${svc}" | tr '[:lower:]' '[:upper:]')
+            printf '%s_DB_USER=%s\n%s_DB_PASSWORD=%s\n' "${upper}" "${db_user}" "${upper}" "${db_pass}" >> "${DB_ENV_DIR}/aionn-db-init.env"
+          done
+          kubectl -n aionn create secret generic aionn-db-init --from-env-file="${DB_ENV_DIR}/aionn-db-init.env" --dry-run=client -o yaml | kubectl apply -f -
+          rm -f "${DB_ENV_DIR}/aionn-db-init.env"
+          printf '%s' "${SECRET_JSON}" | jq -r 'del(.SERVICE_DB_CREDENTIALS, .POSTGRES_USER, .POSTGRES_PASSWORD, .UCP_POSTGRES_USER, .UCP_POSTGRES_PASSWORD) | to_entries[] | "\(.key)=\(.value)"' > "${DB_ENV_DIR}/aionn-runtime.env"
+          kubectl -n aionn create secret generic aionn-runtime --from-env-file="${DB_ENV_DIR}/aionn-runtime.env" --dry-run=client -o yaml | kubectl apply -f -
+          rm -f "${DB_ENV_DIR}/aionn-runtime.env"
           kubectl -n aionn create secret docker-registry ecr-registry \
             --docker-server="${ECR_REGISTRY}" --docker-username=AWS \
             --docker-password="$(aws ecr get-login-password --region "${AWS_REGION}")" \

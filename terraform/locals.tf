@@ -30,17 +30,18 @@ locals {
     ucp                    = "aionn-ucp"
   }
 
-  databases = [
-    "aionn_identity",
-    "aionn_catalog",
-    "aionn_inventory",
-    "aionn_ordering",
-    "aionn_payment",
-    "aionn_shipping",
-    "aionn_promotion",
-    "aionn_notification",
-    "aionn_recommendation",
-    "aionn_chat",
-    "aionn_ucp",
-  ]
+  # One PostgreSQL logical database and least-privilege application role per service.
+  service_databases = {
+    identity       = { database = "aionn_identity", role = "aionn_identity_app" }
+    catalog        = { database = "aionn_catalog", role = "aionn_catalog_app" }
+    inventory      = { database = "aionn_inventory", role = "aionn_inventory_app" }
+    ordering       = { database = "aionn_ordering", role = "aionn_ordering_app" }
+    payment        = { database = "aionn_payment", role = "aionn_payment_app" }
+    shipping       = { database = "aionn_shipping", role = "aionn_shipping_app" }
+    promotion      = { database = "aionn_promotion", role = "aionn_promotion_app" }
+    notification   = { database = "aionn_notification", role = "aionn_notification_app" }
+    recommendation = { database = "aionn_recommendation", role = "aionn_recommendation_app" }
+    chat           = { database = "aionn_chat", role = "aionn_chat_app" }
+    ucp            = { database = "aionn_ucp", role = "aionn_ucp_app" }
+  }
 }
