@@ -19,6 +19,10 @@ spec:
           envFrom:
             - secretRef:
                 name: aionn-runtime
+            - secretRef:
+                name: aionn-db-admin
+            - secretRef:
+                name: aionn-db-init
           command: ["/bin/sh", "-ec"]
           args:
             - |
@@ -27,10 +31,41 @@ spec:
                 echo "waiting for postgres..."
                 sleep 5
               done
-              for db in aionn_identity aionn_catalog aionn_inventory aionn_ordering aionn_payment aionn_shipping aionn_promotion aionn_notification aionn_recommendation aionn_chat aionn_ucp; do
-                exists=$(psql -v ON_ERROR_STOP=1 -h "$POSTGRES_HOST" -p "$POSTGRES_PORT" -U "$POSTGRES_USER" -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='$db'")
-                if [ "$exists" != "1" ]; then
-                  echo "creating database $db"
-                  psql -v ON_ERROR_STOP=1 -h "$POSTGRES_HOST" -p "$POSTGRES_PORT" -U "$POSTGRES_USER" -d postgres -c "CREATE DATABASE \"$db\""
+              ensure_role_db() {
+                db="$1"
+                role="$2"
+                pass="$3"
+                if [ -z "$pass" ]; then
+                  echo "missing password for ${role}" >&2
+                  exit 1
                 fi
-              done
+                exists=$(psql -v ON_ERROR_STOP=1 -h "$POSTGRES_HOST" -p "$POSTGRES_PORT" -U "$POSTGRES_USER" -d postgres -tAc "SELECT 1 FROM pg_roles WHERE rolname='${role}'")
+                if [ "$exists" = "1" ]; then
+                  psql -v ON_ERROR_STOP=1 -h "$POSTGRES_HOST" -p "$POSTGRES_PORT" -U "$POSTGRES_USER" -d postgres -c "ALTER ROLE \"${role}\" WITH LOGIN PASSWORD '${pass}'" >/dev/null
+                else
+                  echo "creating role ${role}"
+                  psql -v ON_ERROR_STOP=1 -h "$POSTGRES_HOST" -p "$POSTGRES_PORT" -U "$POSTGRES_USER" -d postgres -c "CREATE ROLE \"${role}\" LOGIN PASSWORD '${pass}'" >/dev/null
+                fi
+                psql -v ON_ERROR_STOP=1 -h "$POSTGRES_HOST" -p "$POSTGRES_PORT" -U "$POSTGRES_USER" -d postgres -c "GRANT \"${role}\" TO \"${POSTGRES_USER}\" WITH SET TRUE" >/dev/null
+                dbexists=$(psql -v ON_ERROR_STOP=1 -h "$POSTGRES_HOST" -p "$POSTGRES_PORT" -U "$POSTGRES_USER" -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='${db}'")
+                if [ "$dbexists" != "1" ]; then
+                  echo "creating database ${db} owned by ${role}"
+                  psql -v ON_ERROR_STOP=1 -h "$POSTGRES_HOST" -p "$POSTGRES_PORT" -U "$POSTGRES_USER" -d postgres -c "CREATE DATABASE \"${db}\" OWNER \"${role}\"" >/dev/null
+                else
+                  psql -v ON_ERROR_STOP=1 -h "$POSTGRES_HOST" -p "$POSTGRES_PORT" -U "$POSTGRES_USER" -d "$db" -c "REASSIGN OWNED BY \"${POSTGRES_USER}\" TO \"${role}\"" >/dev/null
+                  psql -v ON_ERROR_STOP=1 -h "$POSTGRES_HOST" -p "$POSTGRES_PORT" -U "$POSTGRES_USER" -d postgres -c "ALTER DATABASE \"${db}\" OWNER TO \"${role}\"" >/dev/null
+                fi
+                PGPASSWORD="$pass" psql -v ON_ERROR_STOP=1 -h "$POSTGRES_HOST" -p "$POSTGRES_PORT" -U "$role" -d "$db" -c "REVOKE ALL ON DATABASE \"${db}\" FROM PUBLIC; GRANT CONNECT ON DATABASE \"${db}\" TO \"${role}\"; ALTER SCHEMA public OWNER TO \"${role}\"; GRANT ALL ON SCHEMA public TO \"${role}\"" >/dev/null
+                echo "database ${db} ready for role ${role}"
+              }
+              ensure_role_db aionn_identity "${IDENTITY_DB_USER:-aionn_identity_app}" "$IDENTITY_DB_PASSWORD"
+              ensure_role_db aionn_catalog "${CATALOG_DB_USER:-aionn_catalog_app}" "$CATALOG_DB_PASSWORD"
+              ensure_role_db aionn_inventory "${INVENTORY_DB_USER:-aionn_inventory_app}" "$INVENTORY_DB_PASSWORD"
+              ensure_role_db aionn_ordering "${ORDERING_DB_USER:-aionn_ordering_app}" "$ORDERING_DB_PASSWORD"
+              ensure_role_db aionn_payment "${PAYMENT_DB_USER:-aionn_payment_app}" "$PAYMENT_DB_PASSWORD"
+              ensure_role_db aionn_shipping "${SHIPPING_DB_USER:-aionn_shipping_app}" "$SHIPPING_DB_PASSWORD"
+              ensure_role_db aionn_promotion "${PROMOTION_DB_USER:-aionn_promotion_app}" "$PROMOTION_DB_PASSWORD"
+              ensure_role_db aionn_notification "${NOTIFICATION_DB_USER:-aionn_notification_app}" "$NOTIFICATION_DB_PASSWORD"
+              ensure_role_db aionn_recommendation "${RECOMMENDATION_DB_USER:-aionn_recommendation_app}" "$RECOMMENDATION_DB_PASSWORD"
+              ensure_role_db aionn_chat "${CHAT_DB_USER:-aionn_chat_app}" "$CHAT_DB_PASSWORD"
+              ensure_role_db aionn_ucp "${UCP_DB_USER:-aionn_ucp_app}" "$UCP_DB_PASSWORD"

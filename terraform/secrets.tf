@@ -23,6 +23,12 @@ resource "random_password" "grafana_admin" {
   special = false
 }
 
+resource "random_password" "service_db" {
+  for_each = local.service_databases
+  length   = 32
+  special  = false
+}
+
 resource "aws_db_subnet_group" "main" {
   name       = local.name
   subnet_ids = aws_subnet.private[*].id
@@ -78,15 +84,21 @@ locals {
   ecr_registry = "${data.aws_caller_identity.current.account_id}.dkr.ecr.${var.aws_region}.amazonaws.com"
 
   default_runtime_secrets = {
-    POSTGRES_HOST                        = aws_db_instance.postgres.address
-    POSTGRES_PORT                        = "5432"
-    POSTGRES_LOCAL_PORT                  = "5432"
-    POSTGRES_USER                        = aws_db_instance.postgres.username
-    POSTGRES_PASSWORD                    = random_password.database.result
-    UCP_POSTGRES_HOST                    = aws_db_instance.postgres.address
-    UCP_POSTGRES_PORT                    = "5432"
-    UCP_POSTGRES_USER                    = aws_db_instance.postgres.username
-    UCP_POSTGRES_PASSWORD                = random_password.database.result
+    POSTGRES_HOST         = aws_db_instance.postgres.address
+    POSTGRES_PORT         = "5432"
+    POSTGRES_LOCAL_PORT   = "5432"
+    POSTGRES_USER         = aws_db_instance.postgres.username
+    POSTGRES_PASSWORD     = random_password.database.result
+    UCP_POSTGRES_HOST     = aws_db_instance.postgres.address
+    UCP_POSTGRES_PORT     = "5432"
+    UCP_POSTGRES_USER     = aws_db_instance.postgres.username
+    UCP_POSTGRES_PASSWORD = random_password.database.result
+    SERVICE_DB_CREDENTIALS = jsonencode({
+      for name, cfg in local.service_databases : name => {
+        user     = cfg.role
+        password = random_password.service_db[name].result
+      }
+    })
     REDIS_HOST                           = aws_elasticache_replication_group.redis.primary_endpoint_address
     REDIS_PORT                           = "6379"
     REDIS_LOCAL_PORT                     = "6379"
@@ -141,14 +153,20 @@ locals {
 
   runtime_secret_values = merge(local.default_runtime_secrets, var.secret_values, {
     # Derived values always win over copied/imported tfvars so they match this stack.
-    POSTGRES_HOST                   = aws_db_instance.postgres.address
-    POSTGRES_LOCAL_PORT             = "5432"
-    POSTGRES_USER                   = aws_db_instance.postgres.username
-    POSTGRES_PASSWORD               = random_password.database.result
-    UCP_POSTGRES_HOST               = aws_db_instance.postgres.address
-    UCP_POSTGRES_PORT               = "5432"
-    UCP_POSTGRES_USER               = aws_db_instance.postgres.username
-    UCP_POSTGRES_PASSWORD           = random_password.database.result
+    POSTGRES_HOST         = aws_db_instance.postgres.address
+    POSTGRES_LOCAL_PORT   = "5432"
+    POSTGRES_USER         = aws_db_instance.postgres.username
+    POSTGRES_PASSWORD     = random_password.database.result
+    UCP_POSTGRES_HOST     = aws_db_instance.postgres.address
+    UCP_POSTGRES_PORT     = "5432"
+    UCP_POSTGRES_USER     = aws_db_instance.postgres.username
+    UCP_POSTGRES_PASSWORD = random_password.database.result
+    SERVICE_DB_CREDENTIALS = jsonencode({
+      for name, cfg in local.service_databases : name => {
+        user     = cfg.role
+        password = random_password.service_db[name].result
+      }
+    })
     REDIS_HOST                      = aws_elasticache_replication_group.redis.primary_endpoint_address
     REDIS_PORT                      = "6379"
     REDIS_LOCAL_PORT                = "6379"
