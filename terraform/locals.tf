@@ -30,7 +30,7 @@ locals {
     ucp                    = "aionn-ucp"
   }
 
-  # One PostgreSQL logical database and least-privilege application role per service.
+  # One dedicated PostgreSQL RDS instance and application role per service.
   service_databases = {
     identity       = { database = "aionn_identity", role = "aionn_identity_app" }
     catalog        = { database = "aionn_catalog", role = "aionn_catalog_app" }

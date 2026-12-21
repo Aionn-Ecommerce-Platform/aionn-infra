@@ -32,6 +32,16 @@ spec:
             - secretRef:
                 name: aionn-runtime
           env:
+            - name: UCP_POSTGRES_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: aionn-db-ucp
+                  key: POSTGRES_HOST
+            - name: UCP_POSTGRES_PORT
+              valueFrom:
+                secretKeyRef:
+                  name: aionn-db-ucp
+                  key: POSTGRES_PORT
             - name: UCP_POSTGRES_USER
               valueFrom:
                 secretKeyRef:

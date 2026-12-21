@@ -73,35 +73,27 @@ jobs:
           umask 077
           DB_ENV_DIR=$(mktemp -d /tmp/aionn-db-env.XXXXXX)
           trap 'rm -rf "${DB_ENV_DIR}"' EXIT
-          ADMIN_USER=$(printf '%s' "${SECRET_JSON}" | jq -r '.POSTGRES_USER')
-          ADMIN_PASSWORD=$(printf '%s' "${SECRET_JSON}" | jq -r '.POSTGRES_PASSWORD')
-          printf 'POSTGRES_USER=%s\nPOSTGRES_PASSWORD=%s\n' "${ADMIN_USER}" "${ADMIN_PASSWORD}" > "${DB_ENV_DIR}/aionn-db-admin.env"
-          kubectl -n aionn create secret generic aionn-db-admin --from-env-file="${DB_ENV_DIR}/aionn-db-admin.env" --dry-run=client -o yaml | kubectl apply -f -
-          rm -f "${DB_ENV_DIR}/aionn-db-admin.env"
-          : > "${DB_ENV_DIR}/aionn-db-init.env"
           for svc in identity catalog inventory ordering payment shipping promotion notification recommendation chat ucp; do
+            db_host=$(printf '%s' "${SERVICE_DB_CREDENTIALS}" | jq -r --arg s "${svc}" '.[$s].host // empty')
+            db_port=$(printf '%s' "${SERVICE_DB_CREDENTIALS}" | jq -r --arg s "${svc}" '.[$s].port // empty')
             db_user=$(printf '%s' "${SERVICE_DB_CREDENTIALS}" | jq -r --arg s "${svc}" '.[$s].user // empty')
             db_pass=$(printf '%s' "${SERVICE_DB_CREDENTIALS}" | jq -r --arg s "${svc}" '.[$s].password // empty')
-            if [ -z "${db_user}" ] || [ -z "${db_pass}" ]; then
+            if [ -z "${db_host}" ] || [ -z "${db_port}" ] || [ -z "${db_user}" ] || [ -z "${db_pass}" ]; then
               echo "missing database credentials for ${svc}" >&2
               exit 1
             fi
-            printf 'POSTGRES_USER=%s\nPOSTGRES_PASSWORD=%s\n' "${db_user}" "${db_pass}" > "${DB_ENV_DIR}/aionn-db-${svc}.env"
+            printf 'POSTGRES_HOST=%s\nPOSTGRES_PORT=%s\nPOSTGRES_LOCAL_PORT=%s\nPOSTGRES_USER=%s\nPOSTGRES_PASSWORD=%s\n' "${db_host}" "${db_port}" "${db_port}" "${db_user}" "${db_pass}" > "${DB_ENV_DIR}/aionn-db-${svc}.env"
             kubectl -n aionn create secret generic "aionn-db-${svc}" --from-env-file="${DB_ENV_DIR}/aionn-db-${svc}.env" --dry-run=client -o yaml | kubectl apply -f -
             rm -f "${DB_ENV_DIR}/aionn-db-${svc}.env"
-            upper=$(printf '%s' "${svc}" | tr '[:lower:]' '[:upper:]')
-            printf '%s_DB_USER=%s\n%s_DB_PASSWORD=%s\n' "${upper}" "${db_user}" "${upper}" "${db_pass}" >> "${DB_ENV_DIR}/aionn-db-init.env"
           done
-          kubectl -n aionn create secret generic aionn-db-init --from-env-file="${DB_ENV_DIR}/aionn-db-init.env" --dry-run=client -o yaml | kubectl apply -f -
-          rm -f "${DB_ENV_DIR}/aionn-db-init.env"
-          printf '%s' "${SECRET_JSON}" | jq -r 'del(.SERVICE_DB_CREDENTIALS, .POSTGRES_USER, .POSTGRES_PASSWORD, .UCP_POSTGRES_USER, .UCP_POSTGRES_PASSWORD) | to_entries[] | "\(.key)=\(.value)"' > "${DB_ENV_DIR}/aionn-runtime.env"
+          printf '%s' "${SECRET_JSON}" | jq -r 'del(.SERVICE_DB_CREDENTIALS, .POSTGRES_HOST, .POSTGRES_PORT, .POSTGRES_LOCAL_PORT, .POSTGRES_USER, .POSTGRES_PASSWORD, .UCP_POSTGRES_HOST, .UCP_POSTGRES_PORT, .UCP_POSTGRES_USER, .UCP_POSTGRES_PASSWORD) | to_entries[] | "\(.key)=\(.value)"' > "${DB_ENV_DIR}/aionn-runtime.env"
           kubectl -n aionn create secret generic aionn-runtime --from-env-file="${DB_ENV_DIR}/aionn-runtime.env" --dry-run=client -o yaml | kubectl apply -f -
           rm -f "${DB_ENV_DIR}/aionn-runtime.env"
           kubectl -n aionn create secret docker-registry ecr-registry \
             --docker-server="${ECR_REGISTRY}" --docker-username=AWS \
             --docker-password="$(aws ecr get-login-password --region "${AWS_REGION}")" \
             --dry-run=client -o yaml | kubectl apply -f -
-          kubectl -n aionn delete job postgres-init kafka-init --ignore-not-found
+          kubectl -n aionn delete job kafka-init postgres-init --ignore-not-found
           kubectl -n aionn delete deployment/aionn-discovery service/aionn-discovery --ignore-not-found
           APP_NAMES="gateway identity-service catalog-service inventory-service ordering-service payment-service shipping-service promotion-service notification-service recommendation-service chat-service ucp"
           for n in ${APP_NAMES}; do
@@ -117,7 +109,6 @@ jobs:
             fi
           done
           kubectl apply -k base
-          kubectl -n aionn wait --for=condition=complete job/postgres-init --timeout=240s
           kubectl -n aionn wait --for=condition=complete job/kafka-init --timeout=600s
           for n in ${APP_NAMES}; do
             kubectl -n aionn rollout restart "deployment/aionn-${n}" >/dev/null

@@ -32,6 +32,16 @@ spec:
             - secretRef:
                 name: aionn-runtime
           env:
+            - name: POSTGRES_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: aionn-db-recommendation
+                  key: POSTGRES_HOST
+            - name: POSTGRES_LOCAL_PORT
+              valueFrom:
+                secretKeyRef:
+                  name: aionn-db-recommendation
+                  key: POSTGRES_LOCAL_PORT
             - name: POSTGRES_USER
               valueFrom:
                 secretKeyRef:

@@ -1,8 +1,3 @@
-resource "random_password" "database" {
-  length  = 32
-  special = false
-}
-
 resource "random_password" "jwt_secret" {
   length  = 64
   special = false
@@ -34,17 +29,18 @@ resource "aws_db_subnet_group" "main" {
   subnet_ids = aws_subnet.private[*].id
 }
 
-resource "aws_db_instance" "postgres" {
-  identifier                      = "${local.name}-postgres"
+resource "aws_db_instance" "service" {
+  for_each                        = local.service_databases
+  identifier                      = "${local.name}-${each.key}"
   engine                          = "postgres"
   engine_version                  = "16"
   instance_class                  = var.db_instance_class
   allocated_storage               = var.db_allocated_storage
   storage_type                    = "gp3"
   storage_encrypted               = true
-  db_name                         = "aionn"
-  username                        = "aionn_app"
-  password                        = random_password.database.result
+  db_name                         = each.value.database
+  username                        = each.value.role
+  password                        = random_password.service_db[each.key].result
   port                            = 5432
   db_subnet_group_name            = aws_db_subnet_group.main.name
   vpc_security_group_ids          = [aws_security_group.database.id]
@@ -56,6 +52,7 @@ resource "aws_db_instance" "postgres" {
   auto_minor_version_upgrade      = true
   performance_insights_enabled    = false
   enabled_cloudwatch_logs_exports = ["postgresql", "upgrade"]
+  tags                            = merge(local.common_tags, { Service = each.key })
 }
 
 resource "aws_elasticache_subnet_group" "main" {
@@ -84,17 +81,10 @@ locals {
   ecr_registry = "${data.aws_caller_identity.current.account_id}.dkr.ecr.${var.aws_region}.amazonaws.com"
 
   default_runtime_secrets = {
-    POSTGRES_HOST         = aws_db_instance.postgres.address
-    POSTGRES_PORT         = "5432"
-    POSTGRES_LOCAL_PORT   = "5432"
-    POSTGRES_USER         = aws_db_instance.postgres.username
-    POSTGRES_PASSWORD     = random_password.database.result
-    UCP_POSTGRES_HOST     = aws_db_instance.postgres.address
-    UCP_POSTGRES_PORT     = "5432"
-    UCP_POSTGRES_USER     = aws_db_instance.postgres.username
-    UCP_POSTGRES_PASSWORD = random_password.database.result
     SERVICE_DB_CREDENTIALS = jsonencode({
       for name, cfg in local.service_databases : name => {
+        host     = aws_db_instance.service[name].address
+        port     = "5432"
         user     = cfg.role
         password = random_password.service_db[name].result
       }
@@ -153,16 +143,10 @@ locals {
 
   runtime_secret_values = merge(local.default_runtime_secrets, var.secret_values, {
     # Derived values always win over copied/imported tfvars so they match this stack.
-    POSTGRES_HOST         = aws_db_instance.postgres.address
-    POSTGRES_LOCAL_PORT   = "5432"
-    POSTGRES_USER         = aws_db_instance.postgres.username
-    POSTGRES_PASSWORD     = random_password.database.result
-    UCP_POSTGRES_HOST     = aws_db_instance.postgres.address
-    UCP_POSTGRES_PORT     = "5432"
-    UCP_POSTGRES_USER     = aws_db_instance.postgres.username
-    UCP_POSTGRES_PASSWORD = random_password.database.result
     SERVICE_DB_CREDENTIALS = jsonencode({
       for name, cfg in local.service_databases : name => {
+        host     = aws_db_instance.service[name].address
+        port     = "5432"
         user     = cfg.role
         password = random_password.service_db[name].result
       }

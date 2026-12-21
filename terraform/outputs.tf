@@ -34,8 +34,8 @@ output "opensearch_private_ip" {
   value = aws_instance.opensearch.private_ip
 }
 
-output "rds_endpoint" {
-  value = aws_db_instance.postgres.address
+output "rds_endpoints" {
+  value = { for name, db in aws_db_instance.service : name => db.address }
 }
 
 output "redis_endpoint" {
