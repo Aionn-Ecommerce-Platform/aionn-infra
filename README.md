@@ -120,9 +120,12 @@ The differences matter when operating or scaling: Deployments continuously recon
 
 All application Deployments currently declare `replicas: 1`. Before raising replicas, check node CPU/RAM (`requests`/`limits`), database connection limits (`DB_POOL_MAX_SIZE` x replicas), and dependencies below.
 
+The Kubernetes API is not exposed to workstations. Run `kubectl` on the k3s node through AWS Systems Manager (Session Manager or RunCommand) with `KUBECONFIG=/etc/rancher/k3s/k3s.yaml`, the same way the deploy workflows do.
+
 Scale through the manifest (preferred for persistence across `Deploy Platform`) by changing `replicas` in `k8s/base/<service>.yaml`, or for a temporary test:
 
 ```bash
+export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
 kubectl -n aionn scale deployment/aionn-gateway --replicas=2
 kubectl -n aionn rollout status deployment/aionn-gateway
 ```
