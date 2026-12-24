@@ -56,6 +56,20 @@ spec:
               value: "aionn-ordering-service:9092"
             - name: COMMERCE_GRPC_DEADLINE_MS
               value: "10000"
+            # Storefront buyer JWTs (same HMAC secret/issuer the gateway verifies).
+            - name: UCP_BUYER_JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: aionn-runtime
+                  key: IDENTITY_JWT_SECRET
+            - name: UCP_BUYER_JWT_ISSUER
+              valueFrom:
+                secretKeyRef:
+                  name: aionn-runtime
+                  key: IDENTITY_JWT_ISSUER
+            # Identity linking OAuth 2.0 clients (public client for tools/oauth-demo/demo_platform.py).
+            - name: UCP_OAUTH_CLIENTS
+              value: '[{"client_id":"demo-ai-assistant","client_name":"Demo AI Assistant","platform_id":"staging-platform","redirect_uris":["http://127.0.0.1/callback"]}]'
           ports:
             - name: http
               containerPort: 8081
