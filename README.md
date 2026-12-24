@@ -165,6 +165,8 @@ Record outputs (`alb_dns_name`, `api_cname_instruction`, `runtime_secret_arn`, `
 
 > Cost note: Amazon EC2, Amazon Relational Database Service, Amazon ElastiCache, OpenSearch, and the Application Load Balancer run hourly once applied. Destroy when not testing:
 > `terraform destroy -var-file staging.tfvars`
+>
+> ECR cleanup: the 12 `aionn-microservices/aionn-*` repositories hold images after deploys, so `terraform destroy` fails at the ECR repositories unless they are emptied/deleted first (for example `aws ecr delete-repository --repository-name <repo> --force` for each of the 12 repos); then re-run the destroy.
 
 ## Deploy manifests and services
 
@@ -186,6 +188,7 @@ Or run individual service workflows in Actions. Initial manifests use `:bootstra
 4. Verify:
    - `https://api.tuantranpro.id.vn/actuator/health/readiness`
    - `https://api.tuantranpro.id.vn/.well-known/ucp`
+   - `https://api.tuantranpro.id.vn/.well-known/oauth-authorization-server` and `https://api.tuantranpro.id.vn/.well-known/oauth-protected-resource`
    - `https://api.tuantranpro.id.vn/grafana/` (admin password = `GRAFANA_ADMIN_PASSWORD` in runtime secret / Terraform output)
    - Kafka topics and databases via `kubectl -n aionn get pods,jobs,pvc`
 
@@ -193,5 +196,6 @@ Or run individual service workflows in Actions. Initial manifests use `:bootstra
 
 - Single-node k3s and single-node OpenSearch, PostgreSQL, Redis are for staging/demo, not high-availability production.
 - Initial runtime databases are empty; Flyway runs schema migrations only. Demo seed SQL is not auto-applied in AWS.
+- `aionn-runtime` also carries UCP identity-linking settings: `UCP_BUYER_JWT_SECRET` / `UCP_BUYER_JWT_ISSUER` (same identity JWT secret/issuer as the gateway, so UCP verifies storefront buyer JWTs locally) and `UCP_OAUTH_CLIENTS` (pre-registered public OAuth clients; staging defines `demo-ai-assistant` with loopback redirect). Dynamic OAuth clients register through `POST /ucp/oauth2/register` and are stored in the `ucp_oauth_clients` table of `aionn_ucp`, so adding one needs no env change or redeploy.
 - Image pull secret `ecr-registry` is refreshed by deploy workflows. If the node is restarted and a new image needs pulling after the Amazon Elastic Container Registry token expires, re-run the service deploy workflow or platform workflow.
 - Monitoring: Promtail DaemonSet ships k3s pod logs to Loki (labels `compose_project="aionn"`, `container=<deployment>`, `namespace`, `pod`, `level`), and Prometheus recording rules pre-aggregate HTTP latency histograms for the Grafana p95 panels. Prometheus time-series data is stored on the node at `/var/lib/aionn-prometheus` with a single-writer `Recreate` rollout. Local compose still uses its own Promtail log shipping. Application metrics/traces and Grafana dashboards work via Prometheus/Jaeger.
