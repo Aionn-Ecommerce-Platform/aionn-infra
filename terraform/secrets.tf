@@ -188,6 +188,16 @@ locals {
     METRICS_SCRAPE_TOKEN            = "local-metrics-token"
     UCP_METRICS_TOKEN               = "local-metrics-token"
     GRAFANA_ADMIN_PASSWORD          = random_password.grafana_admin.result
+    # UCP identity linking: the adapter verifies storefront buyer JWTs locally and runs the
+    # OAuth 2.0 authorization server for the registered platform clients (public demo client).
+    UCP_BUYER_JWT_SECRET = random_password.jwt_secret.result
+    UCP_BUYER_JWT_ISSUER = "aionn-identity"
+    UCP_OAUTH_CLIENTS = jsonencode([{
+      client_id     = "demo-ai-assistant"
+      client_name   = "Demo AI Assistant"
+      platform_id   = "staging-platform"
+      redirect_uris = ["http://127.0.0.1/callback"]
+    }])
   })
 }
 
